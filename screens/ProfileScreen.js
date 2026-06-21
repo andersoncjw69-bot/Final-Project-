@@ -16,7 +16,7 @@
  * - Activity 09: Conditional rendering based on authentication
  */
 
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -26,20 +26,54 @@ import {
   ScrollView,
   Image,
   Alert,
+  TextInput,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthContext } from '../contexts/AuthContext';
 
 export default function ProfileScreen() {
-  const { user, signOut, loading, signIn } = useContext(AuthContext);
+  const { user, signOut, loading, requestOTP, verifyOTP } = useContext(AuthContext);
+  
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [step, setStep] = useState('email');
 
   const handleSignOut = async () => {
     await signOut();
   };
 
-  const handleSignIn = async () => {
-    await signIn('demo@example.com', 'password123');
+  const handleRequestOTP = async () => {
+    if (!email) {
+      Alert.alert("Error", "Please enter your email address.");
+      return;
+    }
+    const result = await requestOTP(email);
+    if (result.success) {
+      setStep('otp');
+      Alert.alert(
+        "Verification Code Sent", 
+        `For this demo, your code is: ${result.code}\n\n(Normally this would be sent to your email!)`
+      );
+    } else {
+      Alert.alert("Error", result.error);
+    }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!otp) {
+      Alert.alert("Error", "Please enter the verification code.");
+      return;
+    }
+    const result = await verifyOTP(email, otp);
+    if (!result.success) {
+      Alert.alert("Error", result.error);
+    }
+  };
+
+  const resetAuthFlow = () => {
+    setStep('email');
+    setOtp('');
   };
 
   // Sign In Prompt (shown when user is not authenticated)
@@ -47,18 +81,54 @@ export default function ProfileScreen() {
     <View style={styles.promptContainer}>
       <Ionicons name="person-circle-outline" size={100} color="#ccc" />
       <Text style={styles.promptTitle}>Sign In Required</Text>
-      <Text style={styles.promptText}>
-        Sign in to view your profile, manage your posts, and connect with the community.
-      </Text>
-      <TouchableOpacity
-        style={styles.signInButton}
-        onPress={handleSignIn}
-      >
-        <Text style={styles.signInButtonText}>Sign In</Text>
-      </TouchableOpacity>
-      <Text style={styles.promptSubtext}>
-        Don't have an account? Sign up to get started!
-      </Text>
+      
+      {step === 'email' ? (
+        <>
+          <Text style={styles.promptText}>
+            Enter your email to receive a verification code and connect with the community.
+          </Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Email Address"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={handleRequestOTP}
+          >
+            <Text style={styles.signInButtonText}>Send Code</Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        <>
+          <Text style={styles.promptText}>
+            Enter the 4-digit verification code sent to your email.
+          </Text>
+          <TextInput
+            style={styles.input}
+            placeholder="4-Digit Code"
+            keyboardType="numeric"
+            maxLength={4}
+            value={otp}
+            onChangeText={setOtp}
+          />
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={handleVerifyOTP}
+          >
+            <Text style={styles.signInButtonText}>Verify & Sign In</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.signInButton, { backgroundColor: '#ccc', marginTop: 10 }]}
+            onPress={resetAuthFlow}
+          >
+            <Text style={styles.signInButtonText}>Back</Text>
+          </TouchableOpacity>
+        </>
+      )}
     </View>
   );
 
@@ -224,6 +294,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#999',
     marginTop: 16,
+  },
+  input: {
+    width: '100%',
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    marginBottom: 20,
   },
   signInButton: {
     backgroundColor: '#007AFF',
